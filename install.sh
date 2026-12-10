@@ -3,9 +3,15 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/lixtheyt/Helyx/main/install.sh | sh
 #
+# Running it again over an existing Helyx updates it, reinstalls it or puts an
+# older version back, and asks first which of those you meant.
+#
+# To remove Helyx, run:  helyx-uninstall
+#
 # Options:
-#   --accept-license   accept the MIT license without being asked
-#   --uninstall        remove Helyx again (your projects and settings are kept)
+#   --accept-license   accept the MIT license and do not ask anything
+#   --version X        install version X instead of the latest one
+#   --uninstall        remove Helyx again
 #
 # Set HELYX_PREFIX to install somewhere other than ~/.local.
 
@@ -16,22 +22,50 @@ PREFIX="${HELYX_PREFIX:-$HOME/.local}"
 APP_DIR="$PREFIX/share/helyx"
 BIN_DIR="$PREFIX/bin"
 ACCEPT=0
-UNINSTALL=0
+UNINSTALL="${HELYX_UNINSTALL:-0}"
+WANTED="${HELYX_VERSION:-}"
+RC_MARK="# Added by the Helyx installer"
+RC_LINE="export PATH=\"$BIN_DIR:\$PATH\""
 
-for arg in "$@"; do
-    case "$arg" in
-        --accept-license) ACCEPT=1 ;;
-        --uninstall) UNINSTALL=1 ;;
+usage() {
+    cat <<USAGE
+Helyx installer for Linux and macOS.
+
+  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh
+
+Options:
+  --accept-license   accept the MIT license and do not ask anything
+  --version X        install version X instead of the latest one
+  --uninstall        remove Helyx again (same as running helyx-uninstall)
+
+Set HELYX_PREFIX to install somewhere other than ~/.local.
+USAGE
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --accept-license|-y|--yes) ACCEPT=1 ;;
+        --uninstall|-u|uninstall|remove) UNINSTALL=1 ;;
+        --version)
+            [ $# -ge 2 ] || { echo "--version needs a version, for example --version 1.5.1" >&2; exit 2; }
+            WANTED="$2"
+            shift
+            ;;
+        --version=*) WANTED="${1#--version=}" ;;
         -h|--help)
-            sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+            usage
             exit 0
             ;;
         *)
-            echo "Unknown option: $arg" >&2
+            echo "Unknown option: $1" >&2
+            echo "Run with --help to see the options." >&2
             exit 2
             ;;
     esac
+    shift
 done
+
+WANTED="${WANTED#v}"
 
 if [ -t 1 ]; then
     BOLD=$(printf '\033[1m')
@@ -49,6 +83,33 @@ step() { printf '%s\n' "${BLUE}>${RESET} $1"; }
 ok() { printf '%s\n' "${GREEN}✓${RESET} $1"; }
 warn() { printf '%s\n' "${YELLOW}!${RESET} $1"; }
 fail() { printf '%s\n' "${RED}x${RESET} $1" >&2; exit 1; }
+
+can_ask() {
+    [ "$ACCEPT" = 0 ] || return 1
+    [ -t 0 ] && return 0
+    (exec </dev/tty) 2>/dev/null
+}
+
+ask() {
+    printf '%s' "$1"
+    if [ -t 0 ]; then
+        read -r answer || answer=""
+    else
+        read -r answer </dev/tty || answer=""
+    fi
+}
+
+compare_versions() {
+    awk -v a="$1" -v b="$2" 'BEGIN {
+        n = split(a, x, "."); m = split(b, y, "."); k = n > m ? n : m
+        for (i = 1; i <= k; i++) {
+            p = x[i] + 0; q = y[i] + 0
+            if (p > q) { print 1; exit }
+            if (p < q) { print -1; exit }
+        }
+        print 0
+    }'
+}
 
 case "$(uname -s)" in
     Linux) OS="linux" ;;
@@ -111,21 +172,176 @@ fi
 
 printf '\n'
 
-if [ "$UNINSTALL" = 1 ]; then
-    if [ ! -e "$BIN_DIR/helyx" ] && [ ! -d "$APP_DIR" ]; then
+INSTALLED=0
+INSTALLED_VERSION=""
+
+if [ -e "$APP_DIR/Helyx" ] || [ -e "$BIN_DIR/helyx" ]; then
+    INSTALLED=1
+    [ -f "$APP_DIR/VERSION" ] && INSTALLED_VERSION=$(tr -d ' \r\n' < "$APP_DIR/VERSION")
+fi
+
+uninstall() {
+    if [ "$INSTALLED" = 0 ] && [ ! -d "$APP_DIR" ]; then
         fail "Helyx is not installed in $PREFIX."
     fi
 
-    rm -f "$BIN_DIR/helyx"
+    rm -f "$BIN_DIR/helyx" "$BIN_DIR/helyx-uninstall"
+
+    for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+        [ -f "$rc" ] && grep -qxF "$RC_LINE" "$rc" || continue
+
+        MARK="$RC_MARK" LINE="$RC_LINE" awk '
+            $0 == ENVIRON["MARK"] {
+                if ((getline next_line) > 0) {
+                    if (next_line == ENVIRON["LINE"]) { blank = 0; next }
+                    if (blank) print ""
+                    blank = 0
+                    print; print next_line; next
+                }
+            }
+            $0 == "" { if (blank) print ""; blank = 1; next }
+            { if (blank) print ""; blank = 0; print }
+            END { if (blank) print "" }
+        ' "$rc" > "$rc.helyx-tmp" && cat "$rc.helyx-tmp" > "$rc"
+        rm -f "$rc.helyx-tmp"
+        ok "Took $BIN_DIR back out of PATH in $rc."
+    done
+
     rm -rf "$APP_DIR"
 
     ok "Helyx was removed from $PREFIX."
-    printf '%s\n' "  ${DIM}Your projects and settings are still in $CONFIG_DIR${RESET}"
+
+    if [ -d "$CONFIG_DIR" ]; then
+        if can_ask; then
+            printf '\n%s\n' "Your project list, notes, GitHub token, backups and scripts are in"
+            printf '%s\n\n' "  $CONFIG_DIR"
+            ask "${BOLD}Remove them as well?${RESET} This cannot be undone. [y/N] "
+
+            case "$answer" in
+                y|Y|yes|Yes|YES)
+                    rm -rf "$CONFIG_DIR"
+                    ok "Your Helyx settings were removed."
+                    return
+                    ;;
+            esac
+        fi
+
+        printf '%s\n' "  ${DIM}Your projects and settings are still in $CONFIG_DIR${RESET}"
+    fi
+}
+
+if [ "$UNINSTALL" = 1 ]; then
+    uninstall
     exit 0
 fi
 
 if [ "$OS" = "linux" ] && (ldd --version 2>&1 || true) | grep -qi musl; then
     fail "This system uses musl (Alpine), and Helyx is only built for glibc."
+fi
+
+WORK=$(mktemp -d 2>/dev/null || mktemp -d -t helyx)
+trap 'rm -rf "$WORK"' EXIT INT TERM
+
+HERE=""
+SOURCE=""
+NEW_VERSION=""
+NEW_SCRIPT=""
+
+case "$0" in
+    *install.sh)
+        HERE=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || echo "")
+        [ -n "$HERE" ] && NEW_SCRIPT="$HERE/$(basename -- "$0")"
+        ;;
+esac
+
+if [ -z "$WANTED" ] && [ -n "$HERE" ] && [ -f "$HERE/Helyx" ]; then
+    SOURCE="$HERE/Helyx"
+    [ -f "$HERE/VERSION" ] && NEW_VERSION=$(tr -d ' \r\n' < "$HERE/VERSION")
+else
+    if [ -n "$WANTED" ]; then
+        BASE="https://github.com/$REPO/releases/download/v$WANTED"
+    else
+        BASE="https://github.com/$REPO/releases/latest/download"
+    fi
+
+    SUMS=""
+    ARCHIVE=""
+
+    if command -v curl >/dev/null 2>&1; then
+        fetch() { curl -fsSL "$1" -o "$2"; }
+    elif command -v wget >/dev/null 2>&1; then
+        fetch() { wget -q "$1" -O "$2"; }
+    else
+        fail "Neither curl nor wget is installed, so Helyx cannot be downloaded."
+    fi
+
+    if fetch "$BASE/SHA256SUMS" "$WORK/SHA256SUMS" 2>/dev/null; then
+        SUMS="$WORK/SHA256SUMS"
+        ARCHIVE=$(awk -v tail="-$RID.tar.gz" 'substr($2, length($2) - length(tail) + 1) == tail { print $2; exit }' "$SUMS")
+    fi
+
+    [ -n "$ARCHIVE" ] || ARCHIVE="Helyx-$RID.tar.gz"
+
+    case "$ARCHIVE" in
+        Helyx-*-"$RID".tar.gz)
+            NEW_VERSION="${ARCHIVE#Helyx-}"
+            NEW_VERSION="${NEW_VERSION%-"$RID".tar.gz}"
+            ;;
+    esac
+
+    [ -n "$NEW_VERSION" ] || NEW_VERSION="$WANTED"
+fi
+
+SHOWN_VERSION="${NEW_VERSION:-the new version}"
+
+if [ "$INSTALLED" = 1 ] && can_ask; then
+    if [ -z "$INSTALLED_VERSION" ] || [ -z "$NEW_VERSION" ]; then
+        HEADING="Helyx is already installed"
+        DETAIL="This installer carries ${NEW_VERSION:-a new copy of Helyx}."
+        KEEP="Install $SHOWN_VERSION over it"
+        HINT="Replaces the copy you have."
+    else
+        case "$(compare_versions "$INSTALLED_VERSION" "$NEW_VERSION")" in
+            -1)
+                HEADING="Helyx $INSTALLED_VERSION is already installed"
+                DETAIL="This installer carries version $NEW_VERSION."
+                KEEP="Update to $NEW_VERSION"
+                HINT="Replaces the copy you have."
+                ;;
+            1)
+                HEADING="A newer Helyx is already installed"
+                DETAIL="You have $INSTALLED_VERSION, and this installer carries $NEW_VERSION."
+                KEEP="Install $NEW_VERSION over it"
+                HINT="This puts the older version back."
+                ;;
+            *)
+                HEADING="Helyx $NEW_VERSION is already installed"
+                DETAIL="This is the same version you already have."
+                KEEP="Reinstall $NEW_VERSION"
+                HINT="Puts the same files back in place."
+                ;;
+        esac
+    fi
+
+    printf '%s\n' "${BOLD}$HEADING${RESET}"
+    printf '%s\n\n' "$DETAIL"
+    printf '%s\n' "  ${BOLD}1${RESET}  $KEEP"
+    printf '%s\n' "     ${DIM}$HINT${RESET}"
+    printf '%s\n' "  ${BOLD}2${RESET}  Remove Helyx from this computer"
+    printf '%s\n' "     ${DIM}Your settings, notes and backups are kept unless you say otherwise.${RESET}"
+    printf '%s\n\n' "  ${BOLD}3${RESET}  Cancel"
+
+    ask "${BOLD}Choose 1, 2 or 3${RESET} [1] "
+
+    case "$answer" in
+        ""|1) printf '\n' ;;
+        2)
+            printf '\n'
+            uninstall
+            exit 0
+            ;;
+        *) fail "Setup was cancelled. Nothing was changed." ;;
+    esac
 fi
 
 printf '%s\n\n' "${BOLD}License${RESET}"
@@ -159,12 +375,8 @@ printf '\n'
 if [ "$ACCEPT" = 1 ]; then
     ok "License accepted with --accept-license."
 else
-    if [ -t 0 ]; then
-        printf '%s' "${BOLD}Do you accept the license?${RESET} [y/N] "
-        read -r answer || answer=""
-    elif (exec </dev/tty) 2>/dev/null; then
-        printf '%s' "${BOLD}Do you accept the license?${RESET} [y/N] "
-        read -r answer </dev/tty || answer=""
+    if can_ask; then
+        ask "${BOLD}Do you accept the license?${RESET} [y/N] "
     else
         fail "There is no terminal to ask on. Run the installer again with --accept-license to accept the MIT license."
     fi
@@ -177,45 +389,15 @@ fi
 
 printf '\n'
 
-WORK=$(mktemp -d 2>/dev/null || mktemp -d -t helyx)
-trap 'rm -rf "$WORK"' EXIT INT TERM
+if [ -n "$SOURCE" ]; then
+    step "Using the Helyx that came with this installer."
+else
+    step "Downloading Helyx ${NEW_VERSION:+$NEW_VERSION }for $RID..."
 
-HERE=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || echo "")
-SOURCE=""
-
-case "$0" in
-    *install.sh)
-        if [ -n "$HERE" ] && [ -f "$HERE/Helyx" ]; then
-            SOURCE="$HERE/Helyx"
-            step "Using the Helyx that came with this installer."
-        fi
-        ;;
-esac
-
-if [ -z "$SOURCE" ]; then
-    BASE="https://github.com/$REPO/releases/latest/download"
-    SUMS=""
-    ARCHIVE=""
-
-    if command -v curl >/dev/null 2>&1; then
-        fetch() { curl -fsSL "$1" -o "$2"; }
-    elif command -v wget >/dev/null 2>&1; then
-        fetch() { wget -q "$1" -O "$2"; }
-    else
-        fail "Neither curl nor wget is installed, so Helyx cannot be downloaded."
-    fi
-
-    step "Downloading Helyx for $RID..."
-
-    if fetch "$BASE/SHA256SUMS" "$WORK/SHA256SUMS" 2>/dev/null; then
-        SUMS="$WORK/SHA256SUMS"
-        ARCHIVE=$(awk -v tail="-$RID.tar.gz" 'substr($2, length($2) - length(tail) + 1) == tail { print $2; exit }' "$SUMS")
-    fi
-
-    [ -n "$ARCHIVE" ] || ARCHIVE="Helyx-$RID.tar.gz"
-
-    fetch "$BASE/$ARCHIVE" "$WORK/$ARCHIVE" ||
+    if ! fetch "$BASE/$ARCHIVE" "$WORK/$ARCHIVE"; then
+        [ -z "$WANTED" ] || fail "Helyx $WANTED for $RID was not found. See https://github.com/$REPO/releases for the versions there are."
         fail "Could not download $BASE/$ARCHIVE"
+    fi
 
     if [ -n "$SUMS" ]; then
         expected=$(grep " $ARCHIVE\$" "$SUMS" | awk '{print $1}')
@@ -244,6 +426,15 @@ if [ -z "$SOURCE" ]; then
     [ -f "$WORK/Helyx" ] || fail "$ARCHIVE does not contain Helyx."
 
     SOURCE="$WORK/Helyx"
+
+    if [ -z "$NEW_SCRIPT" ]; then
+        if fetch "https://raw.githubusercontent.com/$REPO/main/install.sh" "$WORK/install-main.sh" 2>/dev/null &&
+            grep -q helyx-uninstall "$WORK/install-main.sh"; then
+            NEW_SCRIPT="$WORK/install-main.sh"
+        else
+            NEW_SCRIPT="$WORK/install.sh"
+        fi
+    fi
 fi
 
 step "Installing into $APP_DIR..."
@@ -252,6 +443,12 @@ mkdir -p "$APP_DIR" "$BIN_DIR"
 cp "$SOURCE" "$APP_DIR/Helyx.new"
 chmod 755 "$APP_DIR/Helyx.new"
 mv -f "$APP_DIR/Helyx.new" "$APP_DIR/Helyx"
+
+if [ -n "$NEW_VERSION" ]; then
+    printf '%s\n' "$NEW_VERSION" > "$APP_DIR/VERSION"
+else
+    rm -f "$APP_DIR/VERSION"
+fi
 
 if [ "$OS" = "osx" ]; then
     xattr -d com.apple.quarantine "$APP_DIR/Helyx" 2>/dev/null || true
@@ -264,11 +461,29 @@ fi
 
 ln -sf "$APP_DIR/Helyx" "$BIN_DIR/helyx"
 
+if [ -n "$NEW_SCRIPT" ] && [ -f "$NEW_SCRIPT" ] && grep -q helyx-uninstall "$NEW_SCRIPT"; then
+    if [ "$NEW_SCRIPT" != "$APP_DIR/install.sh" ]; then
+        cp "$NEW_SCRIPT" "$APP_DIR/install.sh.new"
+        mv -f "$APP_DIR/install.sh.new" "$APP_DIR/install.sh"
+    fi
+
+    QUOTED_PREFIX=$(printf '%s' "$PREFIX" | sed "s/'/'\\\\''/g")
+    cat > "$BIN_DIR/helyx-uninstall" <<UNINSTALLER
+#!/bin/sh
+HELYX_PREFIX='$QUOTED_PREFIX'
+export HELYX_PREFIX
+exec sh "\$HELYX_PREFIX/share/helyx/install.sh" --uninstall "\$@"
+UNINSTALLER
+    chmod 755 "$BIN_DIR/helyx-uninstall"
+    UNINSTALL_HINT="helyx-uninstall"
+else
+    rm -f "$APP_DIR/install.sh" "$BIN_DIR/helyx-uninstall"
+    UNINSTALL_HINT="this installer with --uninstall"
+fi
+
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *)
-        LINE="export PATH=\"$BIN_DIR:\$PATH\""
-
         case "$(basename "${SHELL:-sh}")" in
             zsh) RC="$HOME/.zshrc" ;;
             bash) if [ "$OS" = "osx" ]; then RC="$HOME/.bash_profile"; else RC="$HOME/.bashrc"; fi ;;
@@ -278,10 +493,10 @@ case ":$PATH:" in
 
         if [ -z "$RC" ]; then
             warn "$BIN_DIR is not on your PATH. Add it with: fish_add_path $BIN_DIR"
-        elif [ -f "$RC" ] && grep -qF "$LINE" "$RC"; then
+        elif [ -f "$RC" ] && grep -qF "$RC_LINE" "$RC"; then
             warn "$BIN_DIR is already in $RC. Open a new terminal to use it."
         else
-            printf '\n# Added by the Helyx installer\n%s\n' "$LINE" >> "$RC"
+            printf '\n%s\n%s\n' "$RC_MARK" "$RC_LINE" >> "$RC"
             ok "Added $BIN_DIR to your PATH in $RC. Open a new terminal to use it."
         fi
         ;;
@@ -296,6 +511,6 @@ if [ "$OS" = "linux" ]; then
 fi
 
 printf '\n'
-ok "${BOLD}Helyx is installed.${RESET}"
+ok "${BOLD}Helyx ${NEW_VERSION:+$NEW_VERSION }is installed.${RESET}"
 printf '%s\n' "  Start it with: ${BOLD}helyx${RESET}"
-printf '%s\n\n' "  ${DIM}To remove it later, run this installer with --uninstall${RESET}"
+printf '%s\n\n' "  ${DIM}To remove it later, run $UNINSTALL_HINT${RESET}"

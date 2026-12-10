@@ -72,8 +72,12 @@ curl -fsSL https://raw.githubusercontent.com/lixtheyt/Helyx/main/install.sh | sh
 ```
 
 It shows you the license, installs Helyx into `~/.local` and adds it to `PATH`. It does not need
-`sudo`, and it works without a desktop too. To remove Helyx later, run the same line with
-`| sh -s -- --uninstall` at the end.
+`sudo`, and it works without a desktop too. Running the same line again later updates Helyx, and
+it asks first if you already have that version or a newer one. To remove Helyx, run:
+
+```sh
+helyx-uninstall
+```
 
 Then pick **Add project** and choose any folder on your machine
 Helyx finds the Git repository inside the folder by itself, if there is one.
