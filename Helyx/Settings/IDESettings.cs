@@ -25,6 +25,8 @@ namespace Helyx.Settings
                 var ideChoice = AnsiConsole.Prompt(
                     new SelectionPrompt<IDE?>()
                         .Title($"[{Color.Blue}]{Strings.Settings_IDE}[/]")
+                        .EnableSearch()
+                        .SearchPlaceholderText(Strings.IDE_Filter)
                         .AddChoices(ideChoices)
                         .UseConverter(choice => choice == null
                             ? $"[{Color.Red3_1}]{Strings.Common_Back}[/]"

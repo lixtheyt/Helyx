@@ -132,7 +132,8 @@ namespace Helyx.Data
         IDEA,
         WebStorm,
         Rider,
-        PhpStorm
+        PhpStorm,
+        VSCodium
     }
 
     internal enum PreferredIdentity

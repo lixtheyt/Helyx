@@ -7294,6 +7294,15 @@ namespace Helyx {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Type to filter editors....
+        /// </summary>
+        internal static string IDE_Filter {
+            get {
+                return ResourceManager.GetString("IDE_Filter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Found state.
         /// </summary>
         internal static string IDE_FoundState {

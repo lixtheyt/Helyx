@@ -23,8 +23,42 @@ namespace Helyx.Projects
             [IDE.IDEA] = "idea",
             [IDE.WebStorm] = "webstorm",
             [IDE.Rider] = "rider",
-            [IDE.PhpStorm] = "phpstorm"
+            [IDE.PhpStorm] = "phpstorm",
+            [IDE.VSCodium] = OperatingSystem.IsWindows() ? "codium.cmd" : "codium"
         };
+
+        private static readonly Dictionary<IDE, string[]> InstallPaths = new()
+        {
+            [IDE.VSCodium] = OperatingSystem.IsWindows()
+                ?
+                [
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "VSCodium", "VSCodium.exe"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "VSCodium", "VSCodium.exe"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "scoop", "apps", "vscodium", "current", "VSCodium.exe")
+                ]
+                : OperatingSystem.IsMacOS()
+                    ?
+                    [
+                        "/Applications/VSCodium.app",
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications", "VSCodium.app")
+                    ]
+                    :
+                    [
+                        "/snap/bin/codium",
+                        "/var/lib/flatpak/exports/bin/com.vscodium.codium",
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "flatpak", "exports", "bin", "com.vscodium.codium")
+                    ]
+        };
+
+        internal static string? FindExecutable(IDE ide)
+        {
+            if (ExecutableCommands.TryGetValue(ide, out var command) && Shell.IsOnPath(command))
+                return command;
+
+            return InstallPaths.TryGetValue(ide, out var paths)
+                ? paths.FirstOrDefault(x => File.Exists(x) || Directory.Exists(x))
+                : null;
+        }
 
         internal static void Display(Guid guid)
         {
@@ -81,9 +115,9 @@ namespace Helyx.Projects
             {
                 fileName = executable.Path;
             }
-            else if (ExecutableCommands.TryGetValue(ide, out var command))
+            else
             {
-                fileName = command;
+                fileName = FindExecutable(ide) ?? ExecutableCommands.GetValueOrDefault(ide);
             }
 
             if (string.IsNullOrWhiteSpace(fileName))

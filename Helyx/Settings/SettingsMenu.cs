@@ -90,12 +90,7 @@ namespace Helyx.Settings
             if (config.IDEExecutables.TryGetValue(ide, out var executable))
                 return executable.FoundType;
 
-            if (!IDEActions.ExecutableCommands.TryGetValue(ide, out var command))
-                return ConfigurationFile.IDEExecutablesClass.TypesOfFound.NotFound;
-
-            var where = Shell.IsOnPath(command);
-
-            return where
+            return IDEActions.FindExecutable(ide) != null
                 ? ConfigurationFile.IDEExecutablesClass.TypesOfFound.Found
                 : ConfigurationFile.IDEExecutablesClass.TypesOfFound.NotFound;
         }

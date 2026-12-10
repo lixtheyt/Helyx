@@ -309,6 +309,9 @@
   <data name="IDE_Default_Set" xml:space="preserve">
     <value>IDE по умолчанию: {0}.</value>
   </data>
+  <data name="IDE_Filter" xml:space="preserve">
+    <value>Введите текст для фильтра редакторов...</value>
+  </data>
   <data name="IDE_NoExecutable" xml:space="preserve">
     <value>Для {0} не настроен исполняемый файл.</value>
   </data>

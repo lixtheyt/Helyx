@@ -251,7 +251,7 @@ The output of anything you execute comes back into Helyx.
 
 ![User scripts](Helyx/assets/user-scripts.gif)
 
-Helyx supports thirteen editors from VS Code
+Helyx supports fourteen editors from VS Code, VSCodium
 and Visual Studio to Neovim, Emacs and the JetBrains editors.
 That means you can directly open any of these editors from your Helyx project, and the selected editor will open the project folder.
 

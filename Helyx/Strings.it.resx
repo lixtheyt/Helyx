@@ -309,6 +309,9 @@
   <data name="IDE_Default_Set" xml:space="preserve">
     <value>IDE predefinito impostato su {0}.</value>
   </data>
+  <data name="IDE_Filter" xml:space="preserve">
+    <value>Digiti per filtrare gli editor...</value>
+  </data>
   <data name="IDE_NoExecutable" xml:space="preserve">
     <value>Nessun eseguibile è configurato per {0}.</value>
   </data>

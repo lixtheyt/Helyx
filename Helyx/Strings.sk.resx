@@ -309,6 +309,9 @@
   <data name="IDE_Default_Set" xml:space="preserve">
     <value>Predvolené IDE nastavené na {0}.</value>
   </data>
+  <data name="IDE_Filter" xml:space="preserve">
+    <value>Píšte pre filtrovanie editorov...</value>
+  </data>
   <data name="IDE_NoExecutable" xml:space="preserve">
     <value>Pre {0} nie je nastavený žiadny program.</value>
   </data>

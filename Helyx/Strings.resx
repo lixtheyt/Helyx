@@ -336,6 +336,9 @@
     <value>Default IDE set to {0}.</value>
     <comment>{0} is the IDE name and stays in English.</comment>
   </data>
+  <data name="IDE_Filter" xml:space="preserve">
+    <value>Type to filter editors...</value>
+  </data>
   <data name="IDE_NoExecutable" xml:space="preserve">
     <value>No executable is configured for {0}.</value>
     <comment>{0} is the IDE name. IDE_SetOneHint is the second line.</comment>

@@ -13,6 +13,7 @@ namespace Helyx.Projects
         private static readonly List<IDESearch> All =
         [
             new VSCode(),
+            new VSCodium(),
             new VS(),
             new Rider(),
             new IDEA(),
@@ -40,6 +41,12 @@ namespace Helyx.Projects
                 new() { Keyword = "package.json", IsFile = true, Points = 3 },
                 new() { Keyword = "tsconfig.json", IsFile = true, Points = 3 }
             ];
+        }
+
+        private class VSCodium : IDESearch
+        {
+            public IDE Ide => IDE.VSCodium;
+            public List<IDESearchListClass> Keywords { get; } = new VSCode().Keywords;
         }
 
         private class VS : IDESearch
