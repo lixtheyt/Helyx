@@ -268,7 +268,6 @@ docs/
 *.md
 !README.md
 
-Helyx.iss
 installer-assets/
 Helyx Content/
 Helyx Bannery/
