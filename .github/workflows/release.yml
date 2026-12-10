@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag matches the version in Helyx.csproj
+        id: version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Helyx/Helyx.csproj)
+          tag="${GITHUB_REF_NAME#v}"
+
+          if [ "$version" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match <Version>$version</Version> in Helyx/Helyx.csproj"
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: install.sh carries the license in LICENSE
+        run: |
+          tr -d '\r' < LICENSE | while IFS= read -r line || [ -n "$line" ]; do
+            line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            [ -z "$line" ] && continue
+
+            if ! grep -qF -- "$line" install.sh; then
+              echo "::error::install.sh shows a license that is not the one in LICENSE. Copy the new text into install.sh first."
+              exit 1
+            fi
+          done
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: dotnet publish Helyx/Helyx.csproj -p:PublishProfile=SingleFile
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\innosetup-7.1.1-x64.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $installer
+
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') {
+            throw 'The Inno Setup installer does not match its known SHA-256.'
+          }
+
+          $process = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$env:RUNNER_TEMP\InnoSetup" -Wait -PassThru
+
+          if ($process.ExitCode -ne 0) {
+            throw "The Inno Setup installer exited with code $($process.ExitCode)."
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: '& "$env:RUNNER_TEMP\InnoSetup\ISCC.exe" Helyx.iss'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: installers/Helyx-${{ needs.check.outputs.version }}-setup.exe
+          if-no-files-found: error
+
+  unix:
+    needs: check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish and pack
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir -p release
+
+          for rid in linux-x64 linux-arm64 osx-arm64 osx-x64; do
+            dotnet publish Helyx/Helyx.csproj -c Release -f net10.0 -r $rid --self-contained \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish/$rid
+
+            stage="stage/$rid"
+            mkdir -p "$stage"
+            cp publish/$rid/Helyx "$stage/Helyx"
+            tr -d '\r' < install.sh > "$stage/install.sh"
+            tr -d '\r' < LICENSE > "$stage/LICENSE"
+            echo "$VERSION" > "$stage/VERSION"
+            chmod 755 "$stage/Helyx" "$stage/install.sh"
+            chmod 644 "$stage/LICENSE" "$stage/VERSION"
+            files="Helyx install.sh LICENSE VERSION"
+
+            if [ "${rid#osx}" != "$rid" ]; then
+              cat > "$stage/Install Helyx.command" <<'EOF'
+          #!/bin/sh
+          cd "$(dirname "$0")" && sh ./install.sh
+          printf '\nPress Return to close this window. '
+          read -r _
+          EOF
+              chmod 755 "$stage/Install Helyx.command"
+            fi
+
+            if [ -f "$stage/Install Helyx.command" ]; then
+              tar --owner=0 --group=0 --numeric-owner -C "$stage" -czf "release/Helyx-$VERSION-$rid.tar.gz" $files "Install Helyx.command"
+            else
+              tar --owner=0 --group=0 --numeric-owner -C "$stage" -czf "release/Helyx-$VERSION-$rid.tar.gz" $files
+            fi
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unix
+          path: release/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: [ check, windows, unix ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: SHA256SUMS
+        working-directory: release
+        run: sha256sum *.tar.gz > SHA256SUMS
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force --depth=1 origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" \
+            | sed '/-----BEGIN SSH SIGNATURE-----/,$d; /-----BEGIN PGP SIGNATURE-----/,$d' > notes.md
+
+          if [ -s notes.md ] && [ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag ]; then
+            notes=(--notes-file notes.md)
+          else
+            notes=(--generate-notes)
+          fi
+
+          gh release create "$GITHUB_REF_NAME" release/* --title "Helyx $GITHUB_REF_NAME" --verify-tag --latest "${notes[@]}"
