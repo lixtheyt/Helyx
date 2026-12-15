@@ -440,7 +440,7 @@ namespace Helyx.Projects
                 var originalBody = UI.MarkdownToMarkup(selectedIssue.Body, guid);
 
                 var originalComment = new Panel(originalBody)
-                    .Header($"\u2800[{Color.White}]{UI.Link(selectedIssue.User?.HtmlUrl ?? "https://github.com/404", selectedIssue.User?.Login ?? Strings.GH_UnknownAuthor)} • [{DetermineColor(selectedIssue.AuthorAssociation)}]{(selectedIssue.AuthorAssociation == "NONE" ? "USER" : selectedIssue.AuthorAssociation)}[/] • {ConvertDateTimeOffsetToText(selectedIssue.CreatedAt)} • [bold {Color.Red3_1}]{Strings.GH_OpeningPost}[/][/]\u2800")
+                    .Header($"\u2800[{Color.White}]{UI.Link(selectedIssue.User?.HtmlUrl ?? "https://github.com/404", Markup.Escape(selectedIssue.User?.Login ?? Strings.GH_UnknownAuthor))} • [{DetermineColor(selectedIssue.AuthorAssociation)}]{(selectedIssue.AuthorAssociation == "NONE" ? "USER" : selectedIssue.AuthorAssociation)}[/] • {ConvertDateTimeOffsetToText(selectedIssue.CreatedAt)} • [bold {Color.Red3_1}]{Strings.GH_OpeningPost}[/][/]\u2800")
                     .BorderColor(Color.SkyBlue1)
                     .RoundedBorder();
 
@@ -489,7 +489,7 @@ namespace Helyx.Projects
                             var body = UI.MarkdownToMarkup(x.Body, guid);
 
                             var panel = new Panel(body)
-                                .Header($"\u2800[{Color.White}]{UI.Link(x.User?.HtmlUrl ?? "https://github.com/404", x.User?.Login ?? Strings.GH_UnknownAuthor)} • [{DetermineColor(x.AuthorAssociation)}]{(x.AuthorAssociation == "NONE" ? "USER" : x.AuthorAssociation)}[/] • {ConvertDateTimeOffsetToText(x.CreatedAt)}[/]\u2800")
+                                .Header($"\u2800[{Color.White}]{UI.Link(x.User?.HtmlUrl ?? "https://github.com/404", Markup.Escape(x.User?.Login ?? Strings.GH_UnknownAuthor))} • [{DetermineColor(x.AuthorAssociation)}]{(x.AuthorAssociation == "NONE" ? "USER" : x.AuthorAssociation)}[/] • {ConvertDateTimeOffsetToText(x.CreatedAt)}[/]\u2800")
                                 .BorderColor(string.Equals(x.User?.Login, selectedIssue.User?.Login, StringComparison.OrdinalIgnoreCase) ? Color.SkyBlue1 : Color.Grey)
                                 .RoundedBorder();
 
@@ -541,7 +541,7 @@ namespace Helyx.Projects
                                _ => Strings.Common_Unknown
                            })
                            .AddRow($"[{Color.Grey}]{Strings.GH_Col_Locked}[/]", $"{(selectedIssue.Locked ? $"[{Color.Green3_1}]✓[/]" : $"[{Color.Red3_1}]✗[/]")}")
-                           .AddRow($"[{Color.Grey}]{Strings.GH_Row_Author}[/]", $"{UI.Link(selectedIssue.User?.HtmlUrl ?? "https://github.com", selectedIssue.User?.Login ?? Strings.GH_UnknownAuthor)}")
+                           .AddRow($"[{Color.Grey}]{Strings.GH_Row_Author}[/]", $"{UI.Link(selectedIssue.User?.HtmlUrl ?? "https://github.com", Markup.Escape(selectedIssue.User?.Login ?? Strings.GH_UnknownAuthor))}")
                            .AddRow($"[{Color.Grey}]{Strings.GH_Row_Opened}[/]", selectedIssue.CreatedAt.ToString("g", CultureInfo.CurrentCulture))
                            .AddRow($"[{Color.Grey}]{Strings.GH_Col_Labels}[/]", selectedIssue.Labels.Count > 0
                                ? string.Join(", ", selectedIssue.Labels.Select(x => $"[#{Tags.SafeHex(x.Color)}]{Markup.Escape(x.Name!)}[/]"))
@@ -1514,7 +1514,7 @@ namespace Helyx.Projects
                 var originalBody = UI.MarkdownToMarkup(selectedPull.Body, guid);
 
                 var originalComment = new Panel(originalBody)
-                    .Header($"\u2800[{Color.White}]{UI.Link(selectedPull.User?.HtmlUrl ?? "https://github.com/404", selectedPull.User?.Login ?? Strings.GH_UnknownAuthor)} • [{DetermineColor(selectedPull.AuthorAssociation)}]{(selectedPull.AuthorAssociation == "NONE" ? "USER" : selectedPull.AuthorAssociation)}[/] • {ConvertDateTimeOffsetToText(selectedPull.CreatedAt)} • [bold {Color.Red3_1}]{Strings.GH_OpeningPost}[/][/]\u2800")
+                    .Header($"\u2800[{Color.White}]{UI.Link(selectedPull.User?.HtmlUrl ?? "https://github.com/404", Markup.Escape(selectedPull.User?.Login ?? Strings.GH_UnknownAuthor))} • [{DetermineColor(selectedPull.AuthorAssociation)}]{(selectedPull.AuthorAssociation == "NONE" ? "USER" : selectedPull.AuthorAssociation)}[/] • {ConvertDateTimeOffsetToText(selectedPull.CreatedAt)} • [bold {Color.Red3_1}]{Strings.GH_OpeningPost}[/][/]\u2800")
                     .BorderColor(Color.SkyBlue1)
                     .RoundedBorder();
 
@@ -1581,7 +1581,7 @@ namespace Helyx.Projects
                                     : x.Review.AuthorAssociation;
 
                                 var panel = new Panel(body)
-                                    .Header($"\u2800[{Color.White}]{UI.Link(author?.HtmlUrl ?? "https://github.com/404", author?.Login ?? Strings.GH_UnknownAuthor)} • [{DetermineColor(association)}]{(association == "NONE" ? "USER" : association)}[/] • {ConvertDateTimeOffsetToText(x.Date)}{(x.Review == null ? "" : $" • [bold {Color.Turquoise2}]{Strings.GH_Review}[/]")}[/]\u2800")
+                                    .Header($"\u2800[{Color.White}]{UI.Link(author?.HtmlUrl ?? "https://github.com/404", Markup.Escape(author?.Login ?? Strings.GH_UnknownAuthor))} • [{DetermineColor(association)}]{(association == "NONE" ? "USER" : association)}[/] • {ConvertDateTimeOffsetToText(x.Date)}{(x.Review == null ? "" : $" • [bold {Color.Turquoise2}]{Strings.GH_Review}[/]")}[/]\u2800")
                                     .BorderColor(string.Equals(author?.Login, selectedPull.User?.Login, StringComparison.OrdinalIgnoreCase)
                                         ? Color.SkyBlue1
                                         : Color.Grey
@@ -1645,7 +1645,7 @@ namespace Helyx.Projects
                                     (_, "closed", _) => $"[{Color.Red3_1}]● {Strings.GH_State_Closed}[/]",
                                     _ => Strings.Common_Unknown
                                 })
-                                .AddRow($"[{Color.Grey}]{Strings.GH_Row_Author}[/]", $"{UI.Link(selectedPull.User?.HtmlUrl ?? "https://github.com", selectedPull.User?.Login ?? Strings.GH_UnknownAuthor)}")
+                                .AddRow($"[{Color.Grey}]{Strings.GH_Row_Author}[/]", $"{UI.Link(selectedPull.User?.HtmlUrl ?? "https://github.com", Markup.Escape(selectedPull.User?.Login ?? Strings.GH_UnknownAuthor))}")
                                 .AddRow($"[{Color.Grey}]{Strings.GH_Row_Branches}[/]", $"{Markup.Escape(selectedPull.Head?.Ref ?? "")}  →  {Markup.Escape(selectedPull.Base?.Ref ?? "")}")
                                 .AddRow($"[{Color.Grey}]{Strings.GH_Row_Changes}[/]", $"[{Color.Green3_1}]+{selectedPull.Additions}[/]  [{Color.Red3_1}]-{selectedPull.Deletions}[/] {string.Format(Strings.GH_ChangesDetail, selectedPull.ChangedFiles, selectedPull.Commits)}")
                                 .AddRow($"[{Color.Grey}]{Strings.GH_Row_Mergeable}[/]", (selectedPull.MergedAt, selectedPull.Mergeable) switch
@@ -2442,7 +2442,7 @@ namespace Helyx.Projects
                 .Expand()
                 .AddRow(
                     $"[{(selected ? "Aqua" : "grey35")}]{(selected ? "▸" : "•")}[/]  " +
-                    $"[{Color.White}]{UI.Link(happened.Actor?.HtmlUrl ?? "https://github.com/404", happened.Actor?.Login ?? Strings.GH_UnknownAuthor)}[/] " +
+                    $"[{Color.White}]{UI.Link(happened.Actor?.HtmlUrl ?? "https://github.com/404", Markup.Escape(happened.Actor?.Login ?? Strings.GH_UnknownAuthor))}[/] " +
                     $"[{Color.Grey}]{text}[/]",
                     $"[{Color.Grey35}]{ConvertDateTimeOffsetToText(happened.CreatedAt)}[/]");
 
