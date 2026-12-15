@@ -704,11 +704,7 @@ namespace Helyx.Projects
 
             try
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = url,
-                    UseShellExecute = true
-                });
+                Shell.Open(url);
             }
             catch (Exception)
             {

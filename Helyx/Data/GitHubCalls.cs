@@ -8,7 +8,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Helyx.Projects;
-using TextCopy;
 using Helyx.Shared;
 using Color = Spectre.Console.Color;
 
@@ -146,25 +145,28 @@ namespace Helyx.Data
                 return;
             }
 
-            UI.Info(string.Format(Strings.GitHub_GoToAndEnter, UI.Link(objResponse.VerificationUri, objResponse.VerificationUri)) +
-                    $"\n[italic {Color.Grey}]{Strings.Common_CtrlClick}[/]\n\n[bold {Color.Yellow}]{objResponse.UserCode}[/]\n[italic {Color.Grey}]{Strings.GitHub_CodeCopied}[/]", Strings.Settings_GitHubAuthorization);
+            var copied = false;
+            Exception? clipboardError = null;
 
             try
             {
-                await ClipboardService.SetTextAsync(objResponse.UserCode);
+                copied = await Shell.CopyToClipboard(objResponse.UserCode);
             }
             catch (Exception ex)
             {
-                UI.Warning(Strings.GitHub_ClipboardFailed + $"\n{Markup.Escape(ex.Message)}");
+                clipboardError = ex;
             }
+
+            UI.Info(string.Format(Strings.GitHub_GoToAndEnter, UI.Link(objResponse.VerificationUri, objResponse.VerificationUri)) +
+                    $"\n[italic {Color.Grey}]{Strings.Common_CtrlClick}[/]\n\n[bold {Color.Yellow}]{objResponse.UserCode}[/]" +
+                    (copied ? $"\n[italic {Color.Grey}]{Strings.GitHub_CodeCopied}[/]" : ""), Strings.Settings_GitHubAuthorization);
+
+            if (clipboardError != null)
+                UI.Warning(Strings.GitHub_ClipboardFailed + $"\n{Markup.Escape(clipboardError.Message)}");
 
             try
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = objResponse.VerificationUri,
-                    UseShellExecute = true
-                });
+                Shell.Open(objResponse.VerificationUri);
             }
             catch (Exception ex)
             {

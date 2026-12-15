@@ -833,11 +833,7 @@ namespace Helyx.Projects
                                    {
                                        try
                                        {
-                                           System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                                           {
-                                               FileName = selectedIssue.HtmlUrl ?? "https://github.com",
-                                               UseShellExecute = true
-                                           });
+                                           Shell.Open(selectedIssue.HtmlUrl ?? "https://github.com");
                                        }
                                        catch (Exception ex)
                                        {
@@ -2009,11 +2005,7 @@ namespace Helyx.Projects
                                     {
                                         try
                                         {
-                                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                                            {
-                                                FileName = selectedPull.HtmlUrl ?? "https://github.com",
-                                                UseShellExecute = true
-                                            });
+                                            Shell.Open(selectedPull.HtmlUrl ?? "https://github.com");
                                         }
                                         catch (Exception ex)
                                         {
@@ -2716,11 +2708,7 @@ namespace Helyx.Projects
 
             try
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = $"https://github.com/{username}/{repoName}/wiki",
-                    UseShellExecute = true
-                });
+                Shell.Open($"https://github.com/{username}/{repoName}/wiki");
             }
             catch (Exception ex)
             {

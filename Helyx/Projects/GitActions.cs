@@ -1430,11 +1430,7 @@ namespace Helyx.Projects
                             case RebaseFailedAction.OpenInIDE:
                                 try
                                 {
-                                    Process.Start(new ProcessStartInfo
-                                    {
-                                        FileName = project.Path,
-                                        UseShellExecute = true
-                                    });
+                                    Shell.Open(project.Path);
                                 }
                                 catch (Exception ex)
                                 {
@@ -2111,11 +2107,7 @@ namespace Helyx.Projects
                     case MergeFailedAction.OpenInIDE:
                         try
                         {
-                            Process.Start(new ProcessStartInfo
-                            {
-                                FileName = project.Path,
-                                UseShellExecute = true
-                            });
+                            Shell.Open(project.Path);
                         }
                         catch (Exception ex)
                         {
